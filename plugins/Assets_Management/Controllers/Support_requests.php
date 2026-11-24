@@ -153,7 +153,7 @@ class Support_requests extends \App\Controllers\App_Controller {
             "priority_id" => $priority_id,
             "labels" => "",
             "start_date" => $now,
-            "deadline" => "",
+            "deadline" => null,
             "recurring" => 0,
             "repeat_every" => 0,
             "repeat_type" => null,
@@ -166,7 +166,28 @@ class Support_requests extends \App\Controllers\App_Controller {
             "asset_id" => $asset_id
         );
         $task_data = clean_data($task_data);
+        // Empty string becomes 0000-00-00 and shows as a deadline — force real NULL
+        $task_data["deadline"] = null;
         $task_id = $Tasks_model->ci_save($task_data);
+
+        // Attach uploaded media to the task as a comment (same pattern as Tasks::save)
+        if ($task_id && $files && $files !== "a:0:{}") {
+            try {
+                $Project_comments_model = model("App\\Models\\Project_comments_model");
+                $comment_data = array(
+                    "created_by" => 0,
+                    "created_at" => $now,
+                    "project_id" => 0,
+                    "task_id" => $task_id,
+                    "description" => "Photo / video from support request"
+                );
+                $comment_data = clean_data($comment_data);
+                $comment_data["files"] = $files; // keep serialized file data intact
+                $Project_comments_model->save_comment($comment_data);
+            } catch (\Throwable $e) {
+                log_message("error", "support_requests/save attach files: " . $e->getMessage());
+            }
+        }
 
         $rating_token = substr(bin2hex(random_bytes(8)), 0, 10); // short public rate code
         $work_data = array(
@@ -193,6 +214,9 @@ class Support_requests extends \App\Controllers\App_Controller {
             "sms_closed_sent" => 0
         );
         $work_data = clean_data($work_data);
+        if ($files) {
+            $work_data["files"] = $files;
+        }
         $work_id = $this->Employee_work_model->ci_save($work_data);
 
         if ($work_id) {
