@@ -17,9 +17,12 @@ use App\Controllers\Security_Controller;
 require_once __DIR__ . "/Helpers/assets_tag_helper.php";
 
 app_hooks()->add_filter('app_filter_staff_left_menu', function ($sidebar_menu) {
-    $instance = new Security_Controller();
-    $can_manage = !empty($instance->login_user->is_admin)
-        || get_array_value($instance->login_user->permissions, "can_manage_all_kinds_of_settings");
+    $instance = new Security_Controller(false);
+    $login_user = isset($instance->login_user) ? $instance->login_user : null;
+    $can_manage = $login_user && (
+        !empty($login_user->is_admin)
+        || get_array_value($login_user->permissions, "can_manage_all_kinds_of_settings")
+    );
 
     if ($can_manage) {
         // Front-and-center support inbox
@@ -45,8 +48,38 @@ app_hooks()->add_filter('app_filter_staff_left_menu', function ($sidebar_menu) {
             "submenu" => $assets_submenu
         );
 
+        // Keep custom left menus in sync (inject if missing)
+        if (function_exists("assets_management_ensure_support_inbox_menu") && get_setting("assets_management_schema_v8") !== "1") {
+            assets_management_ensure_schema();
+        }
     }
     return $sidebar_menu;
+});
+
+// In-app notification: click opens task (or inbox)
+app_hooks()->add_filter('app_filter_notification_config', function ($events) {
+    $events["assets_support_request_created"] = array(
+        "notify_to" => array(),
+        "info" => function ($options) {
+            if (!empty($options->task_id)) {
+                return array(
+                    "url" => get_uri("tasks/view/" . $options->task_id),
+                    "ajax_modal_url" => get_uri("tasks/view/"),
+                    "large_modal" => "1",
+                    "id" => $options->task_id
+                );
+            }
+            return array("url" => get_uri("support_inbox"));
+        }
+    );
+    return $events;
+});
+
+app_hooks()->add_filter('app_filter_notification_description', function ($descriptions, $notification) {
+    if (isset($notification->event) && $notification->event === "assets_support_request_created" && !empty($notification->description)) {
+        $descriptions[] = "<div>" . htmlspecialchars($notification->description) . "</div>";
+    }
+    return $descriptions;
 });
 
 app_hooks()->add_filter('app_filter_action_links_of_Assets_Management', function ($action_links_array) {

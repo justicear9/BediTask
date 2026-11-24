@@ -7,7 +7,19 @@ if (!function_exists("assets_management_ensure_schema")) {
      */
     function assets_management_ensure_schema() {
         // Skip after successful migrate — avoids mysqli "commands out of sync" on every request
+        if (get_setting("assets_management_schema_v8") === "1") {
+            return;
+        }
+
+        // v7 already applied — only run the v8 menu patch
         if (get_setting("assets_management_schema_v7") === "1") {
+            try {
+                assets_management_ensure_support_inbox_menu();
+                $Settings_model = model("App\\Models\\Settings_model");
+                $Settings_model->save_setting("assets_management_schema_v8", "1");
+            } catch (\Throwable $e) {
+                log_message("error", "assets_management_ensure_schema v8: " . $e->getMessage());
+            }
             return;
         }
 
@@ -169,6 +181,9 @@ if (!function_exists("assets_management_ensure_schema")) {
                 }
             }
 
+            assets_management_ensure_support_inbox_menu();
+
+            $Settings_model->save_setting("assets_management_schema_v8", "1");
             $Settings_model->save_setting("assets_management_schema_v7", "1");
             $Settings_model->save_setting("assets_management_schema_v6", "1");
             $Settings_model->save_setting("assets_management_schema_v5", "1");
@@ -177,6 +192,65 @@ if (!function_exists("assets_management_ensure_schema")) {
             $Settings_model->save_setting("assets_management_schema_v2", "1");
         } catch (\Throwable $e) {
             log_message("error", "assets_management_ensure_schema: " . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists("assets_management_ensure_support_inbox_menu")) {
+    /**
+     * Custom left menus freeze plugin items out — inject Support inbox so admins can open it.
+     */
+    function assets_management_ensure_support_inbox_menu() {
+        $db = db_connect("default");
+        $settings_table = $db->prefixTable("settings");
+        $Settings_model = model("App\\Models\\Settings_model");
+
+        $rows = $db->query("SELECT setting_name, setting_value FROM `$settings_table`
+            WHERE deleted=0 AND (setting_name='default_left_menu' OR setting_name LIKE 'user\\_%\\_left_menu')")->getResult();
+
+        foreach ($rows as $row) {
+            $menu = @unserialize($row->setting_value);
+            if (!is_array($menu) || !count($menu)) {
+                continue;
+            }
+
+            $names = array();
+            foreach ($menu as $item) {
+                if (is_array($item) && isset($item["name"])) {
+                    $names[] = $item["name"];
+                }
+            }
+
+            if (in_array("assets_support_inbox", $names)) {
+                continue;
+            }
+
+            $updated = array();
+            $inserted_top = false;
+            $inserted_sub = false;
+
+            foreach ($menu as $item) {
+                $updated[] = $item;
+                $name = is_array($item) ? get_array_value($item, "name") : "";
+
+                // Top-level entry right after Tasks
+                if (!$inserted_top && $name === "tasks") {
+                    $updated[] = array("name" => "assets_support_inbox");
+                    $inserted_top = true;
+                }
+
+                // Also under Assets submenu
+                if (!$inserted_sub && ($name === "assets_employees" || $name === "assets_management")) {
+                    $updated[] = array("name" => "assets_support_inbox", "is_sub_menu" => "1");
+                    $inserted_sub = true;
+                }
+            }
+
+            if (!$inserted_top) {
+                array_unshift($updated, array("name" => "assets_support_inbox"));
+            }
+
+            $Settings_model->save_setting($row->setting_name, serialize($updated));
         }
     }
 }
@@ -366,6 +440,10 @@ if (!function_exists("assets_support_send_sms")) {
 }
 
 if (!function_exists("assets_support_notify_admins_email")) {
+    /**
+     * Email + in-app notification to every active admin.
+     * (Keeps old function name for callers.)
+     */
     function assets_support_notify_admins_email($work, $task_id = 0) {
         $Users_model = model("App\\Models\\Users_model");
         $admins = $Users_model->get_all_where(array(
@@ -374,6 +452,11 @@ if (!function_exists("assets_support_notify_admins_email")) {
             "is_admin" => 1,
             "status" => "active"
         ))->getResult();
+
+        if (!$admins) {
+            log_message("error", "assets_support_notify_admins_email: no active admins found");
+            return;
+        }
 
         $subject = "New support request: " . $work->title;
         $inbox_url = get_uri("support_inbox");
@@ -386,10 +469,67 @@ if (!function_exists("assets_support_notify_admins_email")) {
             . "Severity: " . htmlspecialchars((string) $work->severity) . "</p>"
             . "<p><a href=\"" . $task_url . "\">Open task</a> · <a href=\"" . $inbox_url . "\">Support inbox</a></p>";
 
+        $admin_ids = array();
         foreach ($admins as $admin) {
-            if ($admin->email) {
-                @send_app_mail($admin->email, $subject, $body);
+            $admin_ids[] = intval($admin->id);
+            if (!$admin->email) {
+                continue;
             }
+            $sent = false;
+            try {
+                $sent = send_app_mail($admin->email, $subject, $body);
+            } catch (\Throwable $e) {
+                log_message("error", "assets_support_notify_admins_email mail to {$admin->email}: " . $e->getMessage());
+            }
+            if (!$sent) {
+                log_message("error", "assets_support_notify_admins_email: failed sending to " . $admin->email);
+            }
+        }
+
+        // Direct in-app bell notification (avoids curl notification_processor timeout)
+        try {
+            $Notifications_model = model("App\\Models\\Notifications_model");
+            $notify_data = array(
+                "user_id" => 0,
+                "description" => "From " . $work->public_name . " · " . ucfirst((string) $work->severity),
+                "created_at" => get_current_utc_time(),
+                "notify_to" => implode(",", $admin_ids),
+                "read_by" => "",
+                "event" => "assets_support_request_created",
+                "project_id" => 0,
+                "task_id" => $task_id ? intval($task_id) : 0,
+                "project_comment_id" => 0,
+                "ticket_id" => 0,
+                "ticket_comment_id" => 0,
+                "project_file_id" => 0,
+                "leave_id" => 0,
+                "post_id" => 0,
+                "to_user_id" => 0,
+                "activity_log_id" => 0,
+                "client_id" => 0,
+                "invoice_payment_id" => 0,
+                "invoice_id" => 0,
+                "estimate_request_id" => 0,
+                "estimate_id" => 0,
+                "contract_id" => 0,
+                "proposal_id" => 0,
+                "order_id" => 0,
+                "actual_message_id" => 0,
+                "parent_message_id" => 0,
+                "event_id" => 0,
+                "reminder_id" => 0,
+                "announcement_id" => 0,
+                "lead_id" => 0,
+                "estimate_comment_id" => 0,
+                "subscription_id" => 0,
+                "expense_id" => 0,
+                "proposal_comment_id" => 0,
+                "reminder_log_id" => 0,
+                "deleted" => 0
+            );
+            $Notifications_model->ci_save($notify_data);
+        } catch (\Throwable $e) {
+            log_message("error", "assets_support_notify_admins_email in-app: " . $e->getMessage());
         }
     }
 }

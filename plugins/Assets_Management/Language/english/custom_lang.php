@@ -72,6 +72,7 @@ $lang["assets_support_spam_blocked"] = "We couldn't accept that submission. Plea
 $lang["assets_invalid_location"] = "Please select a valid location.";
 $lang["assets_select_location"] = "Select location";
 $lang["assets_support_inbox"] = "Support requests";
+$lang["notification_assets_support_request_created"] = "submitted a new support request";
 $lang["assets_public_support_link"] = "Public request form";
 $lang["assets_link_copied"] = "Link copied.";
 $lang["assets_requester"] = "Requester";
