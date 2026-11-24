@@ -26,10 +26,15 @@ class Asset_actions_model extends \App\Models\Crud_model {
             $where = " AND $asset_actions_table.asset_id=$asset_id";
         }
 
-        $sql = "SELECT $asset_actions_table.*
+        $users_table = $this->db->prefixTable('users');
+
+        $sql = "SELECT $asset_actions_table.*,
+            CONCAT($users_table.first_name, ' ', $users_table.last_name) AS logged_by_name
         FROM $asset_actions_table
         LEFT JOIN $assets_table ON $asset_actions_table.asset_id = $assets_table.id
-        WHERE $asset_actions_table.deleted=0 $where";
+        LEFT JOIN $users_table ON $users_table.id = $asset_actions_table.added_by
+        WHERE $asset_actions_table.deleted=0 $where
+        ORDER BY $asset_actions_table.action_time DESC, $asset_actions_table.id DESC";
         return $this->db->query($sql);
     }
 
@@ -99,6 +104,28 @@ class Asset_actions_model extends \App\Models\Crud_model {
         $warranty_value = $this->db->query($warranty_sql)->getRow()->total;
 
         return $broken_value - $warranty_value;
+    }
+
+    function get_active_assignees($asset_id = 0) {
+        $asset_actions_table = $this->db->prefixTable('asset_actions');
+        $users_table = $this->db->prefixTable('users');
+        $asset_id = intval($asset_id);
+
+        $sql = "SELECT $users_table.id,
+            CONCAT($users_table.first_name, ' ', $users_table.last_name) AS user_name,
+            SUM(CASE WHEN $asset_actions_table.action_type='allocation' THEN $asset_actions_table.quantity ELSE 0 END) -
+            SUM(CASE WHEN $asset_actions_table.action_type='revoke' THEN $asset_actions_table.quantity ELSE 0 END) AS qty
+        FROM $asset_actions_table
+        LEFT JOIN $users_table ON $users_table.id = $asset_actions_table.receiver_id
+        WHERE $asset_actions_table.deleted=0
+            AND $asset_actions_table.asset_id=$asset_id
+            AND $asset_actions_table.action_type IN ('allocation','revoke')
+            AND $asset_actions_table.receiver_id > 0
+        GROUP BY $users_table.id, $users_table.first_name, $users_table.last_name
+        HAVING qty > 0
+        ORDER BY user_name ASC";
+
+        return $this->db->query($sql)->getResult();
     }
 
     function is_action_code_exists($action_code, $id = 0) {

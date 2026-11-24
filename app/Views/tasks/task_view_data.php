@@ -178,6 +178,40 @@ if ($total_sub_tasks) {
                         </div>
                     <?php } ?>
 
+                    <?php
+                    if (!empty($model_info->employee_id) || !empty($model_info->asset_id)) {
+                        $employee_label = "";
+                        $asset_label = "";
+                        if (!empty($model_info->employee_id) && class_exists("\\Assets_Management\\Models\\Employees_model")) {
+                            $emp = (new \Assets_Management\Models\Employees_model())->get_details(array("id" => $model_info->employee_id))->getRow();
+                            if ($emp) {
+                                $employee_label = anchor(get_uri("employees/view/" . $emp->id), trim($emp->first_name . " " . $emp->last_name));
+                            }
+                        }
+                        if (!empty($model_info->asset_id) && class_exists("\\Assets_Management\\Models\\Assets_model")) {
+                            $ast = (new \Assets_Management\Models\Assets_model())->get_details(array("id" => $model_info->asset_id))->getRow();
+                            if ($ast) {
+                                $asset_label = anchor(get_uri("assets_management/view/" . $ast->id), $ast->asset_code . " — " . $ast->asset_name);
+                            }
+                        }
+                        if ($employee_label || $asset_label) {
+                            ?>
+                            <div class="col-md-12 mb15">
+                                <strong><?php echo app_lang("assets_task_subject"); ?>:</strong>
+                                <div class="mt5">
+                                    <?php if ($employee_label) { ?>
+                                        <div><i data-feather="user" class="icon-14"></i> <?php echo $employee_label; ?></div>
+                                    <?php } ?>
+                                    <?php if ($asset_label) { ?>
+                                        <div class="mt5"><i data-feather="package" class="icon-14"></i> <?php echo $asset_label; ?></div>
+                                    <?php } ?>
+                                </div>
+                            </div>
+                            <?php
+                        }
+                    }
+                    ?>
+
                     <?php app_hooks()->do_action('app_hook_task_view_right_panel_extension'); ?>
                 </div>
             </div>

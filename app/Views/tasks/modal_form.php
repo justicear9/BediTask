@@ -61,6 +61,42 @@
                     </div>
                 </div>
             </div>
+
+            <?php if (!empty($show_assets_subject_fields)) { ?>
+                <div class="form-group">
+                    <div class="row">
+                        <label for="employee_id" class="col-md-3"><?php echo app_lang('assets_employee'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_dropdown(
+                                "employee_id",
+                                $employees_dropdown,
+                                isset($model_info->employee_id) ? $model_info->employee_id : "",
+                                "class='select2' id='task_employee_id'"
+                            );
+                            ?>
+                            <small class="text-off"><?php echo app_lang('assets_task_employee_help'); ?></small>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="row">
+                        <label for="asset_id" class="col-md-3"><?php echo app_lang('asset'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_dropdown(
+                                "asset_id",
+                                $assets_dropdown,
+                                isset($model_info->asset_id) ? $model_info->asset_id : "",
+                                "class='select2' id='task_asset_id'"
+                            );
+                            ?>
+                            <small class="text-off"><?php echo app_lang('assets_task_asset_help'); ?></small>
+                        </div>
+                    </div>
+                </div>
+            <?php } ?>
+
             <?php
             $related_to_dropdowns = array();
             if ($show_contexts_dropdown) {

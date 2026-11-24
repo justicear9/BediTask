@@ -664,6 +664,31 @@ class Tasks extends Security_Controller {
         $view_data["show_time_with_task"] = (get_setting("show_time_with_task_start_date_and_deadline")) ? true : false;
         $view_data['time_format_24_hours'] = get_setting("time_format") == "24_hours" ? true : false;
 
+        // Assets Management: employee + asset subject on tasks
+        $view_data["show_assets_subject_fields"] = false;
+        $view_data["employees_dropdown"] = array("" => "-");
+        $view_data["assets_dropdown"] = array("" => "-");
+        if (function_exists("assets_management_plugin_active") ? assets_management_plugin_active() : class_exists("\\Assets_Management\\Models\\Employees_model")) {
+            if (function_exists("assets_management_ensure_schema")) {
+                assets_management_ensure_schema();
+            }
+            $view_data["show_assets_subject_fields"] = true;
+            $Employees_model = new \Assets_Management\Models\Employees_model();
+            $Assets_model = new \Assets_Management\Models\Assets_model();
+            $view_data["employees_dropdown"] = $Employees_model->get_dropdown();
+            $assets_dropdown = array("" => "-");
+            foreach ($Assets_model->get_details()->getResult() as $asset) {
+                $assets_dropdown[$asset->id] = $asset->asset_code . " — " . $asset->asset_name;
+            }
+            $view_data["assets_dropdown"] = $assets_dropdown;
+            if (!isset($view_data["model_info"]->employee_id)) {
+                $view_data["model_info"]->employee_id = 0;
+            }
+            if (!isset($view_data["model_info"]->asset_id)) {
+                $view_data["model_info"]->asset_id = 0;
+            }
+        }
+
         return $this->template->view('tasks/modal_form', $view_data);
     }
 
@@ -948,6 +973,11 @@ class Tasks extends Security_Controller {
 
             log_notification("general_task_updated", array("$context_id_key" => $context_id_value, "task_id" => $task_info->id, "activity_log_id" => $activity_log_id));
         }
+
+        // Public support request: SMS requester when the linked task is marked done
+        if (!empty($task_info->status_key_name) && $task_info->status_key_name === "done" && function_exists("assets_support_on_task_closed")) {
+            assets_support_on_task_closed($task_info->id);
+        }
     }
 
     private function _send_task_created_notification($task_info) {
@@ -1080,6 +1110,15 @@ class Tasks extends Security_Controller {
             "repeat_type" => $repeat_type ? $repeat_type : NULL,
             "no_of_cycles" => $no_of_cycles ? $no_of_cycles : 0,
         );
+
+        // Assets Management subject fields (employee / asset)
+        if (class_exists("\\Assets_Management\\Models\\Employees_model")) {
+            if (function_exists("assets_management_ensure_schema")) {
+                assets_management_ensure_schema();
+            }
+            $data["employee_id"] = intval($this->request->getPost("employee_id"));
+            $data["asset_id"] = intval($this->request->getPost("asset_id"));
+        }
 
         if (!$id) {
             $data["created_date"] = $now;
@@ -2856,6 +2895,10 @@ class Tasks extends Security_Controller {
             echo json_encode(array("success" => true, "data" => (($this->request->getPost("type") == "sub_task") ? $this->_make_sub_task_row($task_info, "data") : $this->_row_data($save_id)), 'id' => $save_id, "message" => app_lang('record_saved')));
 
             $this->_send_task_updated_notification($task_info,  get_array_value($data, "activity_log_id"));
+
+            if (!empty($task_info->status_key_name) && $task_info->status_key_name === "done" && function_exists("assets_support_on_task_closed")) {
+                assets_support_on_task_closed($id);
+            }
         } else {
             echo json_encode(array("success" => false, app_lang('error_occurred')));
         }

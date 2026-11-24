@@ -7,6 +7,15 @@
             <input type="hidden" name="action_type" value="<?php echo $action_type; ?>" />
             <input type="hidden" name="opening_stock" value="<?php echo $last_asset_action_info->closing_stock; ?>" />
 
+            <?php
+            $is_service_log = ($action_type == "repair" || $action_type == "maintenance");
+            $suggested_code = $model_info->action_code;
+            if (!$suggested_code && $is_service_log && !empty($asset_info->asset_code)) {
+                $prefix = $action_type == "repair" ? "REP" : "MNT";
+                $suggested_code = $prefix . "-" . $asset_info->asset_code . "-" . date("Ymd-Hi");
+            }
+            ?>
+
             <div class="form-group">
                 <div class="row">
                     <label for="action_code" class="col-md-3"><?php echo app_lang('assets_action_code'); ?>
@@ -17,7 +26,7 @@
                         echo form_input(array(
                             "id" => "action_code",
                             "name" => "action_code",
-                            "value" => $model_info->action_code,
+                            "value" => $suggested_code,
                             "class" => "form-control",
                             "placeholder" => app_lang('assets_action_code'),
                             "autofocus" => true,
@@ -29,7 +38,81 @@
                 </div>
             </div>
 
-            <?php if ($action_type == "allocation" || $action_type == "revoke") { ?>
+            <?php if ($is_service_log) { ?>
+                <input type="hidden" name="quantity" value="1" />
+
+                <div class="form-group">
+                    <div class="row">
+                        <label for="service_date" class="col-md-3"><?php echo app_lang('assets_service_date'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_input(array(
+                                "id" => "service_date",
+                                "name" => "service_date",
+                                "value" => $model_info->action_time ? date("Y-m-d", strtotime($model_info->action_time)) : date("Y-m-d"),
+                                "class" => "form-control",
+                                "placeholder" => app_lang('assets_service_date'),
+                                "autocomplete" => "off",
+                            ));
+                            ?>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="row">
+                        <label for="vendor_name" class="col-md-3"><?php echo app_lang('assets_vendor_or_technician'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_input(array(
+                                "id" => "vendor_name",
+                                "name" => "vendor_name",
+                                "value" => "",
+                                "class" => "form-control",
+                                "placeholder" => app_lang('assets_vendor_or_technician'),
+                            ));
+                            ?>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="row">
+                        <label for="cost" class="col-md-3"><?php echo app_lang('assets_repair_cost'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_input(array(
+                                "id" => "cost",
+                                "name" => "cost",
+                                "value" => $model_info->cost ? $model_info->cost : "",
+                                "class" => "form-control",
+                                "placeholder" => app_lang('assets_repair_cost'),
+                            ));
+                            ?>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="row">
+                        <label for="description" class="col-md-3"><?php echo app_lang('assets_what_was_done'); ?></label>
+                        <div class="col-md-9">
+                            <?php
+                            echo form_textarea(array(
+                                "id" => "description",
+                                "name" => "description",
+                                "value" => $model_info->description ? $model_info->description : "",
+                                "class" => "form-control",
+                                "placeholder" => app_lang('assets_what_was_done'),
+                                "data-rule-required" => true,
+                                "data-msg-required" => app_lang("field_required"),
+                            ));
+                            ?>
+                        </div>
+                    </div>
+                </div>
+
+            <?php } else if ($action_type == "allocation" || $action_type == "revoke") { ?>
                 <?php
                 $reveiver_lang = app_lang('assets_receiver');
                 $provider_lang = app_lang('assets_provider');
@@ -41,10 +124,15 @@
 
                 <div class="form-group">
                     <div class="row">
-                        <label for="receiver_id" class="col-md-3"><?php echo $reveiver_lang; ?></label>
+                        <label for="employee_id" class="col-md-3"><?php echo $reveiver_lang; ?></label>
                         <div class="col-md-9">
                             <?php
-                            echo form_dropdown("receiver_id", $user_dropdown, $model_info->receiver_id, "class='select2 validate-hidden' id='receiver_id' data-rule-required='true', data-msg-required='" . app_lang('field_required') . "'");
+                            echo form_dropdown(
+                                "employee_id",
+                                $employees_dropdown,
+                                isset($asset_info->employee_id) ? $asset_info->employee_id : "",
+                                "class='select2 validate-hidden' id='employee_id' data-rule-required='true' data-msg-required='" . app_lang('field_required') . "'"
+                            );
                             ?>
                         </div>
                     </div>
@@ -54,14 +142,14 @@
                         <label for="provider_id" class="col-md-3"><?php echo $provider_lang; ?></label>
                         <div class="col-md-9">
                             <?php
-                            echo form_dropdown("provider_id", $user_dropdown, $model_info->provider_id, "class='select2 validate-hidden' data-rule-required='true', data-msg-required='" . app_lang('field_required') . "'");
+                            echo form_dropdown("provider_id", $user_dropdown, $model_info->provider_id, "class='select2 validate-hidden' data-rule-required='true' data-msg-required='" . app_lang('field_required') . "'");
                             ?>
                         </div>
                     </div>
                 </div>
             <?php } ?>
 
-            <?php if ($action_type == "revoke") { ?>
+            <?php if (!$is_service_log && $action_type == "revoke") { ?>
                 <div class="form-group">
                     <div class="row">
                         <label for="revoke_quantity" class="col-md-3"><?php echo app_lang('quantity'); ?></label>
@@ -82,7 +170,7 @@
                         </div>
                     </div>
                 </div>
-            <?php } else if ($action_type == "allocation") { ?>
+            <?php } else if (!$is_service_log && $action_type == "allocation") { ?>
                 <div class="form-group">
                     <div class="row">
                         <label for="quantity" class="col-md-3"><?php echo app_lang('quantity'); ?></label>
@@ -104,7 +192,7 @@
                         </div>
                     </div>
                 </div>
-            <?php } else if ($action_type == "warranty") { ?>
+            <?php } else if (!$is_service_log && $action_type == "warranty") { ?>
                 <div class="form-group">
                     <div class="row">
                         <label for="quantity" class="col-md-3"><?php echo app_lang('quantity'); ?></label>
@@ -126,7 +214,7 @@
                         </div>
                     </div>
                 </div>
-            <?php } else { ?>
+            <?php } else if (!$is_service_log) { ?>
                 <div class="form-group">
                     <div class="row">
                         <label for="quantity" class="col-md-3"><?php echo app_lang('quantity'); ?></label>
@@ -175,25 +263,22 @@
             <?php if ($action_type == "allocation" || $action_type == "revoke") { ?>
                 <div class="form-group">
                     <div class="row">
-                        <label for="handover_location" class="col-md-3"><?php echo app_lang('assets_handover_location'); ?></label>
+                        <label for="location_id" class="col-md-3"><?php echo app_lang('assets_handover_location'); ?></label>
                         <div class="col-md-9">
                             <?php
-                            echo form_input(array(
-                                "id" => "handover_location",
-                                "name" => "handover_location",
-                                "value" => $model_info->action_location ? $model_info->action_location : "",
-                                "class" => "form-control",
-                                "placeholder" => app_lang('assets_handover_location'),
-                                "data-rule-required" => true,
-                                "data-msg-required" => app_lang("field_required"),
-                            ));
+                            echo form_dropdown(
+                                "location_id",
+                                $locations_dropdown,
+                                $asset_info->location_id,
+                                "class='select2 validate-hidden' id='action_location_id' data-rule-required='true' data-msg-required='" . app_lang('field_required') . "'"
+                            );
                             ?>
                         </div>
                     </div>
                 </div>
             <?php } ?>
 
-            <?php if ($action_type == "liquidation" || $action_type == "warranty") { ?>
+            <?php if (!$is_service_log && ($action_type == "liquidation" || $action_type == "warranty")) { ?>
                 <div class="form-group">
                     <div class="row">
                         <?php
@@ -221,6 +306,7 @@
                 </div>
             <?php } ?>
 
+            <?php if (!$is_service_log) { ?>
             <div class="form-group">
                 <div class="row">
                     <?php
@@ -245,6 +331,7 @@
                     </div>
                 </div>
             </div>
+            <?php } ?>
 
         </div>
     </div>
@@ -274,26 +361,13 @@
         $("#asset-action-form .select2").select2();
 
 <?php if ($action_type == "revoke") { ?>
-            //load allocation value of selected user
-            $("#receiver_id").select2().on("change", function () {
-                var user_id = $(this).val();
-                if ($(this).val()) {
-                    $.ajax({
-                        url: "<?php echo get_uri("assets_management/get_selected_user_allocation_value"); ?>",
-                        data: {user_id: user_id, asset_id: <?php echo $asset_id; ?>},
-                        type: 'POST',
-                        dataType: "json",
-                        success: function (response) {
-                            if (response && response.success) {
-                                $("#has_been_allocated").val(response.info);
-                                $("#has_been_allocated").html(response.info);
-                                $("#revoke_quantity").attr('max', response.info);
-                            }
-                        }
+            // For revoke, show current allocated qty on this asset (employee-based assignment)
+            $("#revoke_quantity").attr('max', <?php echo intval($asset_info->total_allocation); ?>);
+            $("#has_been_allocated").html(<?php echo intval($asset_info->total_allocation); ?>);
+<?php } ?>
 
-                    });
-                }
-            });
+<?php if ($is_service_log) { ?>
+            setDatePicker("#service_date");
 <?php } ?>
 
         $('[data-bs-toggle="tooltip"]').tooltip();

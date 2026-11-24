@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS `asset_units` (
 CREATE TABLE IF NOT EXISTS `asset_locations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `title` text COLLATE utf8_unicode_ci NOT NULL,
+  `short_code` VARCHAR(3) NULL,
   `deleted` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB  DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci AUTO_INCREMENT=1 ; --#
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS `assets` (
   `unit_id` int(11) NOT NULL,
   `group_id` int(11) NULL,
   `location_id` INT(11) NULL,
+  `assigned_to` INT(11) NOT NULL DEFAULT '0',
   `series` VARCHAR(20) CHARACTER SET utf8 COLLATE utf8_unicode_ci NULL,
   `purchase_date` date NOT NULL,
   `warranty_period` int(11) NOT NULL,

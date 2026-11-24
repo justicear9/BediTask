@@ -21,6 +21,26 @@
                 </div>
             </div>
         </div>
+        <div class="form-group">
+            <div class="row">
+                <label for="short_code" class=" col-md-3"><?php echo app_lang('assets_location_short_code'); ?></label>
+                <div class=" col-md-9">
+                    <?php
+                    echo form_input(array(
+                        "id" => "short_code",
+                        "name" => "short_code",
+                        "value" => isset($model_info->short_code) ? $model_info->short_code : "",
+                        "class" => "form-control text-uppercase",
+                        "placeholder" => "ASH",
+                        "maxlength" => "3",
+                        "data-rule-required" => true,
+                        "data-msg-required" => app_lang("field_required"),
+                    ));
+                    ?>
+                    <small class="text-off"><?php echo app_lang('assets_location_short_code_help'); ?></small>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

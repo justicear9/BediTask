@@ -6,8 +6,18 @@
 
             <div class="form-group">
                 <div class="row">
+                    <label for="location_id" class=" col-md-3"><?php echo app_lang('asset_location'); ?></label>
+                    <div class=" col-md-9">
+                        <?php
+                        echo form_dropdown("location_id", $locations_dropdown, $model_info->location_id, "class='select2 validate-hidden' id='location_id' data-rule-required='true' data-msg-required='" . app_lang('field_required') . "'");
+                        ?>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="row">
                     <label for="asset_code" class=" col-md-3"><?php echo app_lang('asset_code'); ?>
-                        <span class="help" data-bs-toggle="tooltip" title="<?php echo app_lang('asset_code_help_text'); ?>"><i data-feather="help-circle" class="icon-16"></i></span>
+                        <span class="help" data-bs-toggle="tooltip" title="<?php echo app_lang('assets_auto_code_help'); ?>"><i data-feather="help-circle" class="icon-16"></i></span>
                     </label>
                     <div class="col-md-9">
                         <?php
@@ -16,12 +26,11 @@
                             "name" => "asset_code",
                             "value" => $model_info->asset_code,
                             "class" => "form-control",
-                            "placeholder" => app_lang('asset_code'),
-                            "autofocus" => true,
-                            "data-rule-required" => true,
-                            "data-msg-required" => app_lang("field_required"),
+                            "placeholder" => "BPL-LOC-001",
+                            "readonly" => "readonly",
                         ));
                         ?>
+                        <small class="text-off"><?php echo app_lang('assets_auto_code_help'); ?></small>
                     </div>
                 </div>
             </div>
@@ -36,6 +45,7 @@
                             "value" => $model_info->asset_name,
                             "class" => "form-control validate-hidden",
                             "placeholder" => app_lang('asset_name'),
+                            "autofocus" => true,
                             "data-rule-required" => true,
                             "data-msg-required" => app_lang("field_required"),
                         ));
@@ -84,10 +94,10 @@
             </div>
             <div class="form-group">
                 <div class="row">
-                    <label for="location_id" class=" col-md-3"><?php echo app_lang('location'); ?></label>
+                    <label for="employee_id" class=" col-md-3"><?php echo app_lang('assets_assigned_to'); ?></label>
                     <div class=" col-md-9">
                         <?php
-                        echo form_dropdown("location_id", $locations_dropdown, $model_info->location_id, "class='select2 validate-hidden' id='location_id' data-rule-required='true', data-msg-required='" . app_lang('field_required') . "'");
+                        echo form_dropdown("employee_id", $employees_dropdown, isset($model_info->employee_id) ? $model_info->employee_id : "", "class='select2 validate-hidden' id='employee_id'");
                         ?>
                     </div>
                 </div>
@@ -120,8 +130,6 @@
                             "class" => "form-control recurring_element",
                             "placeholder" => app_lang('assets_date_of_purchase'),
                             "autocomplete" => "off",
-                            "data-rule-required" => true,
-                            "data-msg-required" => app_lang("field_required"),
                         ));
                         ?>
                     </div>
@@ -139,8 +147,6 @@
                             "class" => "form-control",
                             "placeholder" => app_lang('assets_warranty_period_month'),
                             "type" => "number",
-                            "data-rule-required" => true,
-                            "data-msg-required" => app_lang("field_required"),
                         ));
                         ?>
                     </div>
@@ -157,8 +163,6 @@
                             "value" => $model_info->unit_price ? $model_info->unit_price : "",
                             "class" => "form-control",
                             "placeholder" => app_lang('assets_unit_price'),
-                            "data-rule-required" => true,
-                            "data-msg-required" => app_lang("field_required"),
                         ));
                         ?>
                     </div>
@@ -176,8 +180,6 @@
                             "class" => "form-control",
                             "placeholder" => app_lang('assets_depreciation_month'),
                             "type" => "number",
-                            "data-rule-required" => true,
-                            "data-msg-required" => app_lang("field_required"),
                         ));
                         ?>
                     </div>
@@ -291,7 +293,7 @@
         });
 
         setTimeout(function () {
-            $("#asset_code").focus();
+            $("#asset_name").focus();
         }, 200);
 
         $("#asset-form .select2").select2();
@@ -299,5 +301,48 @@
         setDatePicker("#purchase_date");
 
         $('[data-bs-toggle="tooltip"]').tooltip();
+
+        function refreshAssetCode() {
+            var locationId = $("#location_id").val();
+            if (!locationId) {
+                return;
+            }
+            var payload = {
+                location_id: locationId,
+                asset_id: "<?php echo $model_info->id ? $model_info->id : 0; ?>"
+            };
+            if (typeof AppHelper !== "undefined" && AppHelper.csrfTokenName) {
+                payload[AppHelper.csrfTokenName] = AppHelper.csrfHash;
+            }
+            $.ajax({
+                url: "<?php echo get_uri("assets_management/suggest_asset_code"); ?>",
+                type: "POST",
+                dataType: "json",
+                data: payload,
+                success: function (response) {
+                    if (response && response.success && response.asset_code) {
+                        <?php if (!$model_info->id) { ?>
+                        $("#asset_code").val(response.asset_code);
+                        <?php } else { ?>
+                        // On edit, only refresh if location changed
+                        if (!$("#asset_code").data("locked")) {
+                            $("#asset_code").val(response.asset_code);
+                        }
+                        <?php } ?>
+                    }
+                }
+            });
+        }
+
+        <?php if (!$model_info->id) { ?>
+        refreshAssetCode();
+        $("#location_id").on("change", refreshAssetCode);
+        <?php } else { ?>
+        $("#asset_code").data("locked", true);
+        $("#location_id").on("change", function () {
+            $("#asset_code").data("locked", false);
+            refreshAssetCode();
+        });
+        <?php } ?>
     });
 </script>
