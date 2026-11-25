@@ -61,6 +61,7 @@ class Assets_management extends \App\Controllers\Security_Controller {
         $view_data['locations_dropdown'] = $this->_locations_dropdown();
         $Employees_model = new \Assets_Management\Models\Employees_model();
         $view_data['employees_dropdown'] = $Employees_model->get_dropdown();
+        $view_data['departments_dropdown'] = $Employees_model->get_departments_dropdown();
 
         return $this->template->view('Assets_Management\Views\assets\modal_form', $view_data);
     }
@@ -113,18 +114,25 @@ class Assets_management extends \App\Controllers\Security_Controller {
         $depreciation = ($depreciation === "" || $depreciation === null) ? 0 : $depreciation;
         $group_id = $this->request->getPost('group_id');
         $employee_id = $this->request->getPost('employee_id');
+        $department = trim((string) $this->request->getPost('department'));
+        $assign_type = $this->request->getPost('assign_type') ?: ($employee_id ? "employee" : ($department ? "department" : "employee"));
         $series = $this->request->getPost('series');
         $description = $this->request->getPost('description');
 
         $assigned_to = 0;
-        if ($employee_id) {
-            $Employees_model = new \Assets_Management\Models\Employees_model();
-            $employee = $Employees_model->get_one($employee_id);
-            if ($employee && $employee->linked_user_id) {
-                $assigned_to = $employee->linked_user_id;
-            }
-            if ($employee && !$location_id && $employee->location_id) {
-                $location_id = $employee->location_id;
+        if ($assign_type === "department") {
+            $employee_id = 0;
+        } else {
+            $department = "";
+            if ($employee_id) {
+                $Employees_model = new \Assets_Management\Models\Employees_model();
+                $employee = $Employees_model->get_one($employee_id);
+                if ($employee && $employee->linked_user_id) {
+                    $assigned_to = $employee->linked_user_id;
+                }
+                if ($employee && !$location_id && $employee->location_id) {
+                    $location_id = $employee->location_id;
+                }
             }
         }
 
@@ -141,6 +149,7 @@ class Assets_management extends \App\Controllers\Security_Controller {
             "location_id" => $location_id ? $location_id : 0,
             "assigned_to" => $assigned_to,
             "employee_id" => $employee_id ? $employee_id : 0,
+            "department" => $department,
             "series" => $series ? $series : '',
             "purchase_date" => $purchase_date,
             "warranty_period" => $warranty_period,
@@ -243,13 +252,7 @@ class Assets_management extends \App\Controllers\Security_Controller {
             ? "<span class='badge bg-off-white' style='color:#0b1f2a;border:1px solid #d7e0e6;'><i data-feather='map-pin' class='icon-14'></i> " . $data->asset_location_name . "</span>"
             : "<span class='text-off'>" . app_lang('assets_no_location') . "</span>";
 
-        if (!empty($data->employee_name)) {
-            $assignee_label = anchor(get_uri("employees/view/" . $data->employee_id), $data->employee_name);
-        } else if ($data->assigned_to_name) {
-            $assignee_label = get_team_member_profile_link($data->assigned_to, $data->assigned_to_name);
-        } else {
-            $assignee_label = "<span class='text-off'>" . app_lang('assets_unassigned') . "</span>";
-        }
+        $assignee_label = assets_management_assignee_label($data);
 
         $action = anchor(get_uri("assets_management/print_tag/" . $data->id), "<i data-feather='tag' class='icon-16'></i>", array("class" => "edit", "title" => app_lang('assets_print_tag'), "target" => "_blank"))
                 . modal_anchor(get_uri("assets_management/assign_modal_form"), "<i data-feather='user-check' class='icon-16'></i>", array("class" => "edit", "title" => app_lang('assets_assign'), "data-post-asset_id" => $data->id))
@@ -374,6 +377,8 @@ class Assets_management extends \App\Controllers\Security_Controller {
         $view_data["asset_info"] = $asset_info;
         $view_data["locations_dropdown"] = $this->_locations_dropdown();
         $view_data["employees_dropdown"] = $Employees_model->get_dropdown();
+        $view_data["departments_dropdown"] = $Employees_model->get_departments_dropdown();
+        $view_data["assign_type"] = !empty($asset_info->department) && empty($asset_info->employee_id) ? "department" : "employee";
 
         return $this->template->view("Assets_Management\Views\assets\assign_modal_form", $view_data);
     }
@@ -386,6 +391,8 @@ class Assets_management extends \App\Controllers\Security_Controller {
         $asset_id = $this->request->getPost("asset_id");
         $location_id = $this->request->getPost("location_id");
         $employee_id = $this->request->getPost("employee_id");
+        $department = trim((string) $this->request->getPost("department"));
+        $assign_type = $this->request->getPost("assign_type") ?: "employee";
         $notes = $this->request->getPost("description");
         $log_allocation = $this->request->getPost("log_allocation");
         $quantity = intval($this->request->getPost("quantity"));
@@ -398,14 +405,27 @@ class Assets_management extends \App\Controllers\Security_Controller {
 
         $assigned_to = 0;
         $Employees_model = new \Assets_Management\Models\Employees_model();
-        if ($employee_id) {
-            $employee = $Employees_model->get_one($employee_id);
-            if ($employee) {
-                if (!$location_id && $employee->location_id) {
-                    $location_id = $employee->location_id;
-                }
-                if ($employee->linked_user_id) {
-                    $assigned_to = $employee->linked_user_id;
+        $assignee_label = "";
+
+        if ($assign_type === "department") {
+            $employee_id = 0;
+            if (!$department) {
+                echo json_encode(array("success" => false, "message" => app_lang("field_required")));
+                return;
+            }
+            $assignee_label = $department;
+        } else {
+            $department = "";
+            if ($employee_id) {
+                $employee = $Employees_model->get_one($employee_id);
+                if ($employee) {
+                    if (!$location_id && $employee->location_id) {
+                        $location_id = $employee->location_id;
+                    }
+                    if ($employee->linked_user_id) {
+                        $assigned_to = $employee->linked_user_id;
+                    }
+                    $assignee_label = trim($employee->first_name . " " . $employee->last_name);
                 }
             }
         }
@@ -413,12 +433,13 @@ class Assets_management extends \App\Controllers\Security_Controller {
         $data = array(
             "location_id" => $location_id ? $location_id : 0,
             "assigned_to" => $assigned_to,
-            "employee_id" => $employee_id ? $employee_id : 0
+            "employee_id" => $employee_id ? $employee_id : 0,
+            "department" => $department
         );
 
         $save_id = $this->Assets_model->ci_save($data, $asset_id);
 
-        if ($save_id && $log_allocation && $employee_id && $quantity > 0) {
+        if ($save_id && $log_allocation && $quantity > 0 && ($employee_id || $department)) {
             $available = $asset_info->quantity - $asset_info->total_allocation;
             if ($quantity > $available) {
                 $quantity = max(0, $available);
@@ -432,12 +453,6 @@ class Assets_management extends \App\Controllers\Security_Controller {
                     $location_title = $location ? $location->title : "";
                 }
 
-                $employee_name = "";
-                $employee = $Employees_model->get_one($employee_id);
-                if ($employee) {
-                    $employee_name = trim($employee->first_name . " " . $employee->last_name);
-                }
-
                 $action_data = array(
                     "action_code" => "ASN-" . $asset_info->asset_code . "-" . time(),
                     "asset_id" => $asset_id,
@@ -449,7 +464,7 @@ class Assets_management extends \App\Controllers\Security_Controller {
                     "provider_id" => $this->login_user->id,
                     "opening_stock" => $asset_info->quantity - $asset_info->total_allocation,
                     "closing_stock" => ($asset_info->quantity - $asset_info->total_allocation) - $quantity,
-                    "description" => ($notes ? $notes : app_lang("assets_assign")) . ($employee_name ? " [" . $employee_name . "]" : ""),
+                    "description" => ($notes ? $notes : app_lang("assets_assign")) . ($assignee_label ? " [" . $assignee_label . "]" : ""),
                     "added_by" => $this->login_user->id,
                     "action_time" => $now
                 );

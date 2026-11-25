@@ -51,15 +51,13 @@
                                                         <?php echo $asset_info->asset_location_name ? $asset_info->asset_location_name : app_lang("assets_no_location"); ?>
                                                     </span>
                                                     <span class="badge rounded-pill ms-1" style="background:#eef3f6;color:#0b1f2a;border:1px solid #d0dae1;">
-                                                        <i data-feather="user" class="icon-14"></i>
                                                         <?php
-                                                        if (!empty($asset_info->employee_name)) {
-                                                            echo anchor(get_uri("employees/view/" . $asset_info->employee_id), $asset_info->employee_name);
-                                                        } else if ($asset_info->assigned_to_name) {
-                                                            echo $asset_info->assigned_to_name;
+                                                        if (!empty($asset_info->department) && empty($asset_info->employee_name)) {
+                                                            echo "<i data-feather='briefcase' class='icon-14'></i> ";
                                                         } else {
-                                                            echo app_lang("assets_unassigned");
+                                                            echo "<i data-feather='user' class='icon-14'></i> ";
                                                         }
+                                                        echo assets_management_assignee_label($asset_info);
                                                         ?>
                                                     </span>
                                                 </div>

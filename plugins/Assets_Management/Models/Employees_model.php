@@ -65,6 +65,25 @@ class Employees_model extends \App\Models\Crud_model {
         return $list;
     }
 
+    /**
+     * Distinct department names from the employee register (for asset assignment).
+     */
+    function get_departments_dropdown() {
+        $list = array("" => "-");
+        $employees_table = $this->db->prefixTable("employees");
+        $sql = "SELECT DISTINCT department FROM $employees_table
+            WHERE deleted=0 AND department IS NOT NULL AND TRIM(department) != ''
+            ORDER BY department ASC";
+        $rows = $this->db->query($sql)->getResult();
+        foreach ($rows as $row) {
+            $name = trim($row->department);
+            if ($name !== "") {
+                $list[$name] = $name;
+            }
+        }
+        return $list;
+    }
+
     function is_employee_code_exists($employee_code, $id = 0) {
         if (!$employee_code) {
             return false;

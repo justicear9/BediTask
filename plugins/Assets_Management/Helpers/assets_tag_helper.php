@@ -7,7 +7,24 @@ if (!function_exists("assets_management_ensure_schema")) {
      */
     function assets_management_ensure_schema() {
         // Skip after successful migrate — avoids mysqli "commands out of sync" on every request
+        if (get_setting("assets_management_schema_v9") === "1") {
+            return;
+        }
+
+        // v8 already applied — add department assignment column
         if (get_setting("assets_management_schema_v8") === "1") {
+            try {
+                $db = db_connect("default");
+                $assets_table = $db->prefixTable("assets");
+                $dept_cols = $db->query("SHOW COLUMNS FROM `$assets_table` LIKE 'department'")->getResult();
+                if (!$dept_cols) {
+                    $db->query("ALTER TABLE `$assets_table` ADD `department` VARCHAR(150) NULL AFTER `employee_id`");
+                }
+                $Settings_model = model("App\\Models\\Settings_model");
+                $Settings_model->save_setting("assets_management_schema_v9", "1");
+            } catch (\Throwable $e) {
+                log_message("error", "assets_management_ensure_schema v9: " . $e->getMessage());
+            }
             return;
         }
 
@@ -17,6 +34,7 @@ if (!function_exists("assets_management_ensure_schema")) {
                 assets_management_ensure_support_inbox_menu();
                 $Settings_model = model("App\\Models\\Settings_model");
                 $Settings_model->save_setting("assets_management_schema_v8", "1");
+                // continue into v9 on next request
             } catch (\Throwable $e) {
                 log_message("error", "assets_management_ensure_schema v8: " . $e->getMessage());
             }
@@ -181,8 +199,14 @@ if (!function_exists("assets_management_ensure_schema")) {
                 }
             }
 
+            $dept_cols = $db->query("SHOW COLUMNS FROM `$assets_table` LIKE 'department'")->getResult();
+            if (!$dept_cols) {
+                $db->query("ALTER TABLE `$assets_table` ADD `department` VARCHAR(150) NULL AFTER `employee_id`");
+            }
+
             assets_management_ensure_support_inbox_menu();
 
+            $Settings_model->save_setting("assets_management_schema_v9", "1");
             $Settings_model->save_setting("assets_management_schema_v8", "1");
             $Settings_model->save_setting("assets_management_schema_v7", "1");
             $Settings_model->save_setting("assets_management_schema_v6", "1");
@@ -193,6 +217,31 @@ if (!function_exists("assets_management_ensure_schema")) {
         } catch (\Throwable $e) {
             log_message("error", "assets_management_ensure_schema: " . $e->getMessage());
         }
+    }
+}
+
+if (!function_exists("assets_management_assignee_label")) {
+    /**
+     * HTML label for who/what an asset is assigned to (employee, user, or department).
+     */
+    function assets_management_assignee_label($data, $linked = true) {
+        if (!empty($data->employee_name)) {
+            if ($linked && !empty($data->employee_id)) {
+                return anchor(get_uri("employees/view/" . $data->employee_id), $data->employee_name);
+            }
+            return $data->employee_name;
+        }
+        if (!empty($data->department)) {
+            $icon = "<i data-feather='briefcase' class='icon-14'></i> ";
+            return $icon . htmlspecialchars($data->department);
+        }
+        if (!empty($data->assigned_to_name)) {
+            if ($linked && !empty($data->assigned_to) && function_exists("get_team_member_profile_link")) {
+                return get_team_member_profile_link($data->assigned_to, $data->assigned_to_name);
+            }
+            return $data->assigned_to_name;
+        }
+        return "<span class='text-off'>" . app_lang("assets_unassigned") . "</span>";
     }
 }
 

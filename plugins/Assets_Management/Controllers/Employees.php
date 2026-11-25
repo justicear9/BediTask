@@ -311,7 +311,8 @@ class Employees extends \App\Controllers\Security_Controller {
         $employee = $this->Employees_model->get_one($employee_id);
 
         $data = array(
-            "employee_id" => $employee_id
+            "employee_id" => $employee_id,
+            "department" => "" // person assignment clears department pool
         );
 
         if ($employee && $employee->location_id) {
@@ -319,6 +320,8 @@ class Employees extends \App\Controllers\Security_Controller {
         }
         if ($employee && $employee->linked_user_id) {
             $data["assigned_to"] = $employee->linked_user_id;
+        } else {
+            $data["assigned_to"] = 0;
         }
 
         $save_id = $this->Assets_model->ci_save($data, $asset_id);

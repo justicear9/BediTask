@@ -92,12 +92,46 @@
                     </div>
                 </div>
             </div>
+            <?php
+            $modal_assign_type = (!empty($model_info->department) && empty($model_info->employee_id)) ? "department" : "employee";
+            if (!isset($departments_dropdown)) {
+                $departments_dropdown = array("" => "-");
+            }
+            ?>
             <div class="form-group">
                 <div class="row">
-                    <label for="employee_id" class=" col-md-3"><?php echo app_lang('assets_assigned_to'); ?></label>
+                    <label class=" col-md-3"><?php echo app_lang('assets_assign_to_type'); ?></label>
+                    <div class=" col-md-9">
+                        <div class="btn-group" role="group">
+                            <input type="radio" class="btn-check" name="assign_type" id="asset_assign_type_employee" value="employee" autocomplete="off" <?php echo $modal_assign_type === "employee" ? "checked" : ""; ?>>
+                            <label class="btn btn-outline-secondary" for="asset_assign_type_employee"><?php echo app_lang('assets_employee'); ?></label>
+                            <input type="radio" class="btn-check" name="assign_type" id="asset_assign_type_department" value="department" autocomplete="off" <?php echo $modal_assign_type === "department" ? "checked" : ""; ?>>
+                            <label class="btn btn-outline-secondary" for="asset_assign_type_department"><?php echo app_lang('assets_department'); ?></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group asset-assign-employee-wrap <?php echo $modal_assign_type === "department" ? "hide" : ""; ?>">
+                <div class="row">
+                    <label for="employee_id" class=" col-md-3"><?php echo app_lang('assets_employee'); ?></label>
                     <div class=" col-md-9">
                         <?php
                         echo form_dropdown("employee_id", $employees_dropdown, isset($model_info->employee_id) ? $model_info->employee_id : "", "class='select2 validate-hidden' id='employee_id'");
+                        ?>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group asset-assign-department-wrap <?php echo $modal_assign_type === "department" ? "" : "hide"; ?>">
+                <div class="row">
+                    <label for="department" class=" col-md-3"><?php echo app_lang('assets_department'); ?></label>
+                    <div class=" col-md-9">
+                        <?php
+                        echo form_dropdown(
+                            "department",
+                            $departments_dropdown,
+                            !empty($model_info->department) ? $model_info->department : "",
+                            "class='select2 validate-hidden' id='department'"
+                        );
                         ?>
                     </div>
                 </div>
@@ -301,6 +335,20 @@
         setDatePicker("#purchase_date");
 
         $('[data-bs-toggle="tooltip"]').tooltip();
+
+        function syncAssetAssignType() {
+            var type = $("input[name='assign_type']:checked").val();
+            if (type === "department") {
+                $(".asset-assign-employee-wrap").addClass("hide");
+                $(".asset-assign-department-wrap").removeClass("hide");
+                $("#employee_id").val("").trigger("change");
+            } else {
+                $(".asset-assign-department-wrap").addClass("hide");
+                $(".asset-assign-employee-wrap").removeClass("hide");
+                $("#department").val("").trigger("change");
+            }
+        }
+        $("input[name='assign_type']").on("change", syncAssetAssignType);
 
         function refreshAssetCode() {
             var locationId = $("#location_id").val();

@@ -13,8 +13,8 @@
                 <div class="text-end" style="opacity:0.9;font-size:12px;">
                     <div><?php echo app_lang("assets_current_location"); ?></div>
                     <strong><?php echo $asset_info->asset_location_name ? $asset_info->asset_location_name : app_lang("assets_no_location"); ?></strong>
-                    <div class="mt5"><?php echo app_lang("assets_employee"); ?></div>
-                    <strong><?php echo !empty($asset_info->employee_name) ? $asset_info->employee_name : ($asset_info->assigned_to_name ? $asset_info->assigned_to_name : app_lang("assets_unassigned")); ?></strong>
+                    <div class="mt5"><?php echo app_lang("assets_assigned_to"); ?></div>
+                    <strong><?php echo strip_tags(assets_management_assignee_label($asset_info, false)); ?></strong>
                 </div>
             </div>
             <p class="mb0 mt10" style="opacity:0.8;font-size:12px;"><?php echo app_lang("assets_assign_help"); ?></p>
@@ -33,11 +33,43 @@
 
         <div class="form-group">
             <div class="row">
-                <label for="employee_id" class="col-md-3"><?php echo app_lang("assets_assigned_to"); ?></label>
+                <label class="col-md-3"><?php echo app_lang("assets_assign_to_type"); ?></label>
+                <div class="col-md-9">
+                    <div class="btn-group" role="group" aria-label="<?php echo app_lang("assets_assign_to_type"); ?>">
+                        <input type="radio" class="btn-check" name="assign_type" id="assign_type_employee" value="employee" autocomplete="off" <?php echo $assign_type === "employee" ? "checked" : ""; ?>>
+                        <label class="btn btn-outline-secondary" for="assign_type_employee"><?php echo app_lang("assets_employee"); ?></label>
+
+                        <input type="radio" class="btn-check" name="assign_type" id="assign_type_department" value="department" autocomplete="off" <?php echo $assign_type === "department" ? "checked" : ""; ?>>
+                        <label class="btn btn-outline-secondary" for="assign_type_department"><?php echo app_lang("assets_department"); ?></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group assign-employee-wrap <?php echo $assign_type === "department" ? "hide" : ""; ?>">
+            <div class="row">
+                <label for="employee_id" class="col-md-3"><?php echo app_lang("assets_employee"); ?></label>
                 <div class="col-md-9">
                     <?php
                     echo form_dropdown("employee_id", $employees_dropdown, isset($asset_info->employee_id) ? $asset_info->employee_id : "", "class='select2 form-control' id='employee_id'");
                     ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group assign-department-wrap <?php echo $assign_type === "department" ? "" : "hide"; ?>">
+            <div class="row">
+                <label for="department" class="col-md-3"><?php echo app_lang("assets_department"); ?></label>
+                <div class="col-md-9">
+                    <?php
+                    echo form_dropdown(
+                        "department",
+                        $departments_dropdown,
+                        !empty($asset_info->department) ? $asset_info->department : "",
+                        "class='select2 form-control' id='department'"
+                    );
+                    ?>
+                    <div class="text-off mt5"><?php echo app_lang("assets_assign_department_help"); ?></div>
                 </div>
             </div>
         </div>
@@ -116,6 +148,21 @@
         });
 
         $("#asset-assign-form .select2").select2();
+
+        function syncAssignType() {
+            var type = $("input[name='assign_type']:checked").val();
+            if (type === "department") {
+                $(".assign-employee-wrap").addClass("hide");
+                $(".assign-department-wrap").removeClass("hide");
+                $("#employee_id").val("").trigger("change");
+            } else {
+                $(".assign-department-wrap").addClass("hide");
+                $(".assign-employee-wrap").removeClass("hide");
+                $("#department").val("").trigger("change");
+            }
+        }
+
+        $("input[name='assign_type']").on("change", syncAssignType);
 
         $("#log_allocation").on("change", function () {
             if ($(this).is(":checked")) {

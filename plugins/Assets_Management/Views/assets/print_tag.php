@@ -202,7 +202,7 @@
             $location = !empty($asset->asset_location_name)
                 ? $asset->asset_location_name
                 : app_lang("assets_no_location");
-            $status_label = (!empty($asset->employee_name) || !empty($asset->assigned_to_name))
+            $status_label = (!empty($asset->employee_name) || !empty($asset->assigned_to_name) || !empty($asset->department))
                 ? app_lang("assets_assigned_status")
                 : app_lang("assets_unassigned");
 
