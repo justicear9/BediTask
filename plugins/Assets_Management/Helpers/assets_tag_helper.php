@@ -488,6 +488,22 @@ if (!function_exists("assets_support_send_sms")) {
     }
 }
 
+if (!function_exists("assets_support_send_mail_fallback")) {
+    /**
+     * Direct PHP mail() fallback when SMTP auth fails on the host.
+     */
+    function assets_support_send_mail_fallback($to, $subject, $html_body) {
+        $from = get_setting("email_sent_from_address") ?: "support@beditapharma.com";
+        $from_name = get_setting("email_sent_from_name") ?: "Bedita IT Department";
+        $headers = "From: " . $from_name . " <" . $from . ">\r\n"
+            . "Reply-To: " . $from . "\r\n"
+            . "MIME-Version: 1.0\r\n"
+            . "Content-Type: text/html; charset=UTF-8\r\n"
+            . "X-Mailer: BediTask\r\n";
+        return @mail($to, $subject, $html_body, $headers);
+    }
+}
+
 if (!function_exists("assets_support_notify_admins_email")) {
     /**
      * Email + in-app notification to every active admin.
@@ -507,16 +523,38 @@ if (!function_exists("assets_support_notify_admins_email")) {
             return;
         }
 
-        $subject = "New support request: " . $work->title;
+        $location_title = "";
+        if (!empty($work->location_id)) {
+            try {
+                $Asset_locations_model = new \Assets_Management\Models\Asset_locations_model();
+                $location = $Asset_locations_model->get_one($work->location_id);
+                if ($location && !empty($location->title)) {
+                    $location_title = $location->title;
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+
+        $ref = $task_id ? $task_id : (isset($work->id) ? $work->id : "");
+        $subject = "New support request" . ($ref ? " #$ref" : "") . ": " . $work->title;
         $inbox_url = get_uri("support_inbox");
         $task_url = $task_id ? get_uri("tasks/view/" . $task_id) : $inbox_url;
-        $body = "<p>A new support request was submitted.</p>"
+        $body = "<div style='font-family:Arial,sans-serif;font-size:14px;color:#1a1c1e;line-height:1.5;'>"
+            . "<p>A new support request was submitted.</p>"
             . "<p><strong>" . htmlspecialchars($work->title) . "</strong></p>"
             . "<p>" . nl2br(htmlspecialchars((string) $work->description)) . "</p>"
-            . "<p>From: " . htmlspecialchars($work->public_name) . "<br>"
-            . "Phone: " . htmlspecialchars((string) $work->public_phone) . "<br>"
-            . "Severity: " . htmlspecialchars((string) $work->severity) . "</p>"
-            . "<p><a href=\"" . $task_url . "\">Open task</a> · <a href=\"" . $inbox_url . "\">Support inbox</a></p>";
+            . "<table cellpadding='4' cellspacing='0' style='border-collapse:collapse;'>"
+            . "<tr><td><strong>From</strong></td><td>" . htmlspecialchars($work->public_name) . "</td></tr>"
+            . "<tr><td><strong>Phone</strong></td><td>" . htmlspecialchars((string) $work->public_phone) . "</td></tr>"
+            . ($location_title ? "<tr><td><strong>Location</strong></td><td>" . htmlspecialchars($location_title) . "</td></tr>" : "")
+            . "<tr><td><strong>Severity</strong></td><td>" . htmlspecialchars(ucfirst((string) $work->severity)) . "</td></tr>"
+            . ($ref ? "<tr><td><strong>Ref</strong></td><td>#" . htmlspecialchars((string) $ref) . "</td></tr>" : "")
+            . "</table>"
+            . "<p style='margin-top:18px;'>"
+            . "<a href=\"" . $task_url . "\" style='display:inline-block;padding:10px 14px;background:#9b1c1c;color:#fff;text-decoration:none;border-radius:8px;'>Open task</a> "
+            . "&nbsp; <a href=\"" . $inbox_url . "\">Support inbox</a>"
+            . "</p></div>";
 
         $admin_ids = array();
         foreach ($admins as $admin) {
@@ -531,7 +569,13 @@ if (!function_exists("assets_support_notify_admins_email")) {
                 log_message("error", "assets_support_notify_admins_email mail to {$admin->email}: " . $e->getMessage());
             }
             if (!$sent) {
-                log_message("error", "assets_support_notify_admins_email: failed sending to " . $admin->email);
+                // SMTP often fails with bad auth on this host — fall back to PHP mail()/sendmail
+                $sent = assets_support_send_mail_fallback($admin->email, $subject, $body);
+                if ($sent) {
+                    log_message("notice", "assets_support_notify_admins_email: fallback mail OK to " . $admin->email);
+                } else {
+                    log_message("error", "assets_support_notify_admins_email: failed sending to " . $admin->email);
+                }
             }
         }
 
