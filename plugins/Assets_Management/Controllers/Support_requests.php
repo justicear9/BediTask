@@ -225,7 +225,23 @@ class Support_requests extends \App\Controllers\App_Controller {
             $session->remove("support_form_loaded_at");
             $this->_bump_rate_limit();
 
-            // Always return success JSON even if mail/SMS side effects fail
+            // Respond first so the form never hangs on slow/failing mail/SMS
+            echo json_encode(array(
+                "success" => true,
+                "message" => app_lang("assets_support_request_submitted")
+            ));
+
+            if (function_exists("fastcgi_finish_request")) {
+                @fastcgi_finish_request();
+            } else {
+                ignore_user_abort(true);
+                if (ob_get_level() > 0) {
+                    @ob_end_flush();
+                }
+                @flush();
+            }
+
+            // Side effects after the browser already got success
             try {
                 $work = $this->Employee_work_model->get_one($work_id);
                 assets_support_notify_admins_email($work, $task_id);
@@ -242,11 +258,6 @@ class Support_requests extends \App\Controllers\App_Controller {
             } catch (\Throwable $e) {
                 log_message("error", "support_requests/save notify: " . $e->getMessage());
             }
-
-            echo json_encode(array(
-                "success" => true,
-                "message" => app_lang("assets_support_request_submitted")
-            ));
             return;
         }
 

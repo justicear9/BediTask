@@ -30,6 +30,12 @@ $routes->post('support_requests/(:any)', 'Support_requests::$1', $assets_managem
 $routes->get('support_requests/(:any)', 'Support_requests::$1', $assets_management_namespace);
 $routes->get('support_requests/(:any)/(:any)', 'Support_requests::$1/$2', $assets_management_namespace);
 
+// Common typo / WhatsApp-shared singular path
+$routes->get('support_request', 'Support_requests::index', $assets_management_namespace);
+$routes->post('support_request/save', 'Support_requests::save', $assets_management_namespace);
+$routes->get('support_request/(:any)', 'Support_requests::$1', $assets_management_namespace);
+$routes->post('support_request/(:any)', 'Support_requests::$1', $assets_management_namespace);
+
 $routes->get('support_inbox', 'Support_inbox::index', $assets_management_namespace);
 $routes->post('support_inbox/(:any)', 'Support_inbox::$1', $assets_management_namespace);
 $routes->get('support_inbox/(:any)', 'Support_inbox::$1', $assets_management_namespace);

@@ -563,19 +563,22 @@ if (!function_exists("assets_support_notify_admins_email")) {
                 continue;
             }
             $sent = false;
-            try {
-                $sent = send_app_mail($admin->email, $subject, $body);
-            } catch (\Throwable $e) {
-                log_message("error", "assets_support_notify_admins_email mail to {$admin->email}: " . $e->getMessage());
+            $protocol = get_setting("email_protocol");
+            // Prefer PHP mail when SMTP is misconfigured — avoids multi-second AUTH failures per admin
+            if ($protocol === "mail" || $protocol === "" || $protocol === "sendmail") {
+                $sent = assets_support_send_mail_fallback($admin->email, $subject, $body);
+            } else {
+                try {
+                    $sent = send_app_mail($admin->email, $subject, $body);
+                } catch (\Throwable $e) {
+                    log_message("error", "assets_support_notify_admins_email mail to {$admin->email}: " . $e->getMessage());
+                }
+                if (!$sent) {
+                    $sent = assets_support_send_mail_fallback($admin->email, $subject, $body);
+                }
             }
             if (!$sent) {
-                // SMTP often fails with bad auth on this host — fall back to PHP mail()/sendmail
-                $sent = assets_support_send_mail_fallback($admin->email, $subject, $body);
-                if ($sent) {
-                    log_message("notice", "assets_support_notify_admins_email: fallback mail OK to " . $admin->email);
-                } else {
-                    log_message("error", "assets_support_notify_admins_email: failed sending to " . $admin->email);
-                }
+                log_message("error", "assets_support_notify_admins_email: failed sending to " . $admin->email);
             }
         }
 
