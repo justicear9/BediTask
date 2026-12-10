@@ -48,6 +48,19 @@ class Assets_model extends \App\Models\Crud_model {
             $where .= " AND $assets_table.employee_id=" . intval($employee_id);
         }
 
+        $assignment_status = get_array_value($options, "assignment_status");
+        if ($assignment_status === "assigned") {
+            $where .= " AND (
+                $assets_table.employee_id > 0
+                OR $assets_table.assigned_to > 0
+                OR ($assets_table.department IS NOT NULL AND TRIM($assets_table.department) != '')
+            )";
+        } else if ($assignment_status === "unassigned") {
+            $where .= " AND $assets_table.employee_id = 0
+                AND $assets_table.assigned_to = 0
+                AND ($assets_table.department IS NULL OR TRIM($assets_table.department) = '')";
+        }
+
         $sql = "SELECT $assets_table.*,
             $asset_groups_table.title AS asset_group_name,
             $asset_units_table.title AS asset_unit_name,

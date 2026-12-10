@@ -226,7 +226,10 @@ class Assets_management extends \App\Controllers\Security_Controller {
     /* list of assets, prepared for datatable  */
 
     function list_data() {
-        $list_data = $this->Assets_model->get_details()->getResult();
+        $options = array(
+            "assignment_status" => $this->request->getPost("assignment_status")
+        );
+        $list_data = $this->Assets_model->get_details($options)->getResult();
         $result = array();
         foreach ($list_data as $data) {
             $result[] = $this->_make_row($data);

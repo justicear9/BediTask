@@ -36,6 +36,19 @@
         $("#asset-table").appTable({
             source: '<?php echo_uri("assets_management/list_data") ?>',
             order: [[1, "desc"]],
+            filterDropdown: [
+                {
+                    name: "assignment_status",
+                    class: "w200",
+                    options: <?php
+                    echo json_encode(array(
+                        array("id" => "", "text" => "- " . app_lang("assets_assignment") . " -"),
+                        array("id" => "assigned", "text" => app_lang("assets_assigned_status")),
+                        array("id" => "unassigned", "text" => app_lang("assets_unassigned"))
+                    ));
+                    ?>
+                }
+            ],
             columns: [
                 {title: '<i data-feather="check-square" class="icon-16"></i>', "class": "text-center w10p", orderable: false, searchable: false},
                 {title: '<?php echo app_lang("asset_id") ?>', "class": "w10p all"},

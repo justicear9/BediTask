@@ -136,6 +136,7 @@ $lang["assets_work_status_open"] = "Open";
 $lang["assets_work_status_in_progress"] = "In progress";
 $lang["assets_work_status_done"] = "Done";
 $lang["assets_assigned_status"] = "Assigned";
+$lang["assets_filter_assignment"] = "Assignment";
 $lang["assets_auto_code_help"] = "Auto-generated as BPL-[location]-[number] from the selected location.";
 $lang["assets_location_short_code"] = "Short code";
 $lang["assets_location_short_code_help"] = "3 letters used in asset tags, e.g. ASH for Ashiaman → BPL-ASH-001.";
