@@ -7,7 +7,18 @@ if (!function_exists("assets_management_ensure_schema")) {
      */
     function assets_management_ensure_schema() {
         // Skip after successful migrate — avoids mysqli "commands out of sync" on every request
+        if (get_setting("assets_management_schema_v10") === "1") {
+            return;
+        }
+
         if (get_setting("assets_management_schema_v9") === "1") {
+            try {
+                assets_management_seed_extra_locations();
+                $Settings_model = model("App\\Models\\Settings_model");
+                $Settings_model->save_setting("assets_management_schema_v10", "1");
+            } catch (\Throwable $e) {
+                log_message("error", "assets_management_ensure_schema v10: " . $e->getMessage());
+            }
             return;
         }
 
@@ -206,6 +217,9 @@ if (!function_exists("assets_management_ensure_schema")) {
 
             assets_management_ensure_support_inbox_menu();
 
+            assets_management_seed_extra_locations();
+
+            $Settings_model->save_setting("assets_management_schema_v10", "1");
             $Settings_model->save_setting("assets_management_schema_v9", "1");
             $Settings_model->save_setting("assets_management_schema_v8", "1");
             $Settings_model->save_setting("assets_management_schema_v7", "1");
@@ -216,6 +230,33 @@ if (!function_exists("assets_management_ensure_schema")) {
             $Settings_model->save_setting("assets_management_schema_v2", "1");
         } catch (\Throwable $e) {
             log_message("error", "assets_management_ensure_schema: " . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists("assets_management_seed_extra_locations")) {
+    function assets_management_seed_extra_locations() {
+        $db = db_connect("default");
+        $locations_table = $db->prefixTable("asset_locations");
+        $branches = array(
+            "Kokomlemle" => "KOK",
+            "Kaneshie" => "KAN",
+            "Comm 18" => "C18",
+            "Newtown" => "NEW",
+        );
+
+        foreach ($branches as $title => $code) {
+            $exists = $db->query(
+                "SELECT id FROM `$locations_table` WHERE deleted=0 AND LOWER(TRIM(title))=? LIMIT 1",
+                array(strtolower($title))
+            )->getRow();
+            if (!$exists) {
+                $db->table("asset_locations")->insert(array(
+                    "title" => $title,
+                    "short_code" => $code,
+                    "deleted" => 0
+                ));
+            }
         }
     }
 }
